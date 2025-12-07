@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>🎨 백터 그림판</title>
+  <style>
+    /* 기존 CSS는 유지하면서 투명 배경 시각화를 위한 스타일 수정 */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+    .container {
+      background: white;
+      border-radius: 20px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+      padding: 30px;
+      max-width: 1200px;
+      width: 100%;
+    }
+    h1 {
+      text-align: center;
+      color: #667eea;
+      margin-bottom: 20px;
+      font-size: 2em;
+    }
+    .main-layout {
+      display: flex;
+      gap: 20px;
+    }
+    .left-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+    .canvas-container {
+      flex: 2;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      /* 투명 배경 시각화를 위한 컨테이너 */
+      position: relative;
+    }
+    canvas#drawCanvas {
+      border: 3px solid #667eea;
+      border-radius: 10px;
+      cursor: crosshair;
+      image-rendering: pixelated;
+      z-index: 2; /* 실제 그림을 그리는 캔버스 */
+      background: none; /* 실제 캔버스는 투명 */
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+    .checkerboard-bg {
+      position: relative;
+      width: 600px; /* 캔버스 크기와 일치 */
+      height: 600px; /* 캔버스 크기와 일치 */
+      border: 3px solid #667eea;
+      border-radius: 10px;
+      /* 배경색을 흰색으로 고정하고 체크무늬는 제거 */
+      background-color: white; 
+      z-index: 1; 
+    }
+    /* 투명 배경 시각화를 위한 체크보드 CSS 제거 (배경은 항상 흰색으로 통일) */
+    .checkerboard-bg::before {
+      content: none;
+    }
+
+    /* 나머지 스타일 유지 */
+    .tool-section {
+      background: #f8f9fa;
+      padding: 15px;
+      border-radius: 10px;
+      border: 2px solid #e9ecef;
+    }
+    .tool-section h3 {
+      margin-bottom: 10px;
+      color: #495057;
+      font-size: 0.9em;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    .tool-buttons {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .tool-btn {
+      padding: 10px;
+      border: 2px solid #dee2e6;
+      background: white;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-size: 1.2em;
+    }
+    .tool-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+    .tool-btn.active {
+      background: #667eea;
+      color: white;
+      border-color: #667eea;
+    }
+    .color-picker-wrapper {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .color-input-group {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    input[type="color"] {
+      width: 60px;
+      height: 40px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    input[type="text"] {
+      flex: 1;
+      padding: 8px;
+      border: 2px solid #dee2e6;
+      border-radius: 8px;
+      font-family: monospace;
+    }
+    .color-presets {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 5px;
+    }
+    .color-preset {
+      width: 100%;
+      aspect-ratio: 1;
+      border: 2px solid #dee2e6;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: transform 0.2s;
+    }
+    .color-preset:hover {
+      transform: scale(1.1);
+      border-color: #667eea;
+    }
+    .slider-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .slider-group label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85em;
+      color: #6c757d;
+    }
+    input[type="range"] {
+      width: 100%;
+    }
+    .layer-list {
+      max-height: 200px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .layer-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px;
+      background: white;
+      border: 2px solid #dee2e6;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .layer-item:hover {
+      border-color: #667eea;
+    }
+    .layer-item.active {
+      background: #e7f3ff;
+      border-color: #667eea;
+    }
+    .layer-preview {
+      width: 40px;
+      height: 40px;
+      border: 1px solid #dee2e6;
+      border-radius: 4px;
+      image-rendering: pixelated;
+      /* 레이어 프리뷰는 투명 배경 시각화를 유지 */
+      background-image: linear-gradient(45deg, #f0f0f0 25%, transparent 25%), 
+                        linear-gradient(-45deg, #f0f0f0 25%, transparent 25%),
+                        linear-gradient(45deg, transparent 75%, #f0f0f0 75%),
+                        linear-gradient(-45deg, transparent 75%, #f0f0f0 75%);
+      background-size: 8px 8px;
+      background-position: 0 0, 0 4px, 4px -4px, -4px 0px;
+    }
+    .layer-info {
+      flex: 1;
+      font-size: 0.9em;
+    }
+    .layer-controls {
+      display: flex;
+      gap: 5px;
+    }
+    .layer-btn {
+      padding: 4px 8px;
+      border: none;
+      background: #dee2e6;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.8em;
+    }
+    .layer-btn:hover {
+      background: #adb5bd;
+    }
+    .layer-order-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .action-buttons {
+      display: flex;
+      gap: 10px;
+    }
+    .action-btn {
+      flex: 1;
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: bold;
+      transition: all 0.2s;
+    }
+    .action-btn.primary {
+      background: #667eea;
+      color: white;
+    }
+    .action-btn.secondary {
+      background: #6c757d;
+      color: white;
+    }
+    .action-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+    }
+    .canvas-info {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85em;
+      color: #6c757d;
+      padding: 5px 10px;
+    }
+    .bg-color-picker-group {
+      display: none; /* 배경색 기능은 사용하지 않으므로 숨김 */
+    }
+    /* 손떨림 방지 설정 */
+    .setting-group {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+    .setting-group label {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 0.85em;
+        color: #6c757d;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🎨 백터 그림판</h1>
+    
+    <div class="main-layout">
+      <div class="left-panel">
+        <div class="tool-section">
+          <h3>🛠️ 도구</h3>
+          <div class="tool-buttons">
+            <button class="tool-btn active" data-tool="pen">✏️</button>
+            <button class="tool-btn" data-tool="line">📏</button>
+            <button class="tool-btn" data-tool="rect">◻️</button>
+            <button class="tool-btn" data-tool="circle">⭕</button>
+            <button class="tool-btn" data-tool="fill">🪣</button>
+            <button class="tool-btn" data-tool="eraser">🧹</button>
+          </div>
+        </div>
+
+        <div class="tool-section">
+          <h3>🎨 전경색</h3>
+          <div class="color-picker-wrapper">
+            <div class="color-input-group">
+              <input type="color" id="colorPicker" value="#000000">
+              <input type="text" id="colorHex" value="#000000" maxlength="7">
+            </div>
+            <div class="color-presets">
+              <div class="color-preset" style="background: #000000" data-color="#000000"></div>
+              <div class="color-preset" style="background: #ffffff" data-color="#ffffff"></div>
+              <div class="color-preset" style="background: #ff0000" data-color="#ff0000"></div>
+              <div class="color-preset" style="background: #00ff00" data-color="#00ff00"></div>
+              <div class="color-preset" style="background: #0000ff" data-color="#0000ff"></div>
+              <div class="color-preset" style="background: #ffff00" data-color="#ffff00"></div>
+              <div class="color-preset" style="background: #ff00ff" data-color="#ff00ff"></div>
+              <div class="color-preset" style="background: #00ffff" data-color="#00ffff"></div>
+              <div class="color-preset" style="background: #ff8800" data-color="#ff8800"></div>
+              <div class="color-preset" style="background: #8800ff" data-color="#8800ff"></div>
+              <div class="color-preset" style="background: #00ff88" data-color="#00ff88"></div>
+              <div class="color-preset" style="background: #888888" data-color="#888888"></div>
+            </div>
+          </div>
+        </div>
+        
+        <div class="tool-section" style="display: none;">
+          <h3>🖼️ 배경색</h3>
+          <div class="bg-color-picker-group">
+            <input type="color" id="bgColorPicker" value="#ffffff">
+            <input type="text" id="bgColorHex" value="#ffffff" maxlength="7">
+          </div>
+        </div>
+
+        <div class="tool-section">
+          <h3>📏 브러시 크기/설정</h3>
+          <div class="slider-group">
+            <label>
+              <span>크기</span>
+              <span id="brushSizeValue">1</span>
+            </label>
+            <input type="range" id="brushSize" min="1" max="20" value="1">
+          </div>
+          <div class="setting-group" style="margin-top: 10px;">
+              <label for="stabilizerEnabled">
+                  손떨림 방지 (Smooth Pen)
+                  <input type="checkbox" id="stabilizerEnabled" checked>
+              </label>
+          </div>
+        </div>
+
+        <div class="tool-section">
+          <h3>📚 레이어</h3>
+          <div class="layer-list" id="layerList"></div>
+          <div class="action-buttons" style="margin-top: 10px;">
+            <button class="action-btn secondary" onclick="addLayer()">➕ 추가</button>
+            <button class="action-btn secondary" onclick="deleteLayer()">🗑️ 삭제</button>
+          </div>
+        </div>
+
+        <div class="tool-section">
+          <h3>💾 저장/액션</h3>
+          <div class="action-buttons">
+            <button class="action-btn secondary" onclick="undo()">↩️ Ctrl+Z</button>
+            <button class="action-btn secondary" onclick="copyUrl()">🔗 URL 복사</button>
+          </div>
+          <div class="action-buttons" style="margin-top: 10px;">
+            <button class="action-btn primary" onclick="downloadImage()">💾 PNG 저장 (흰 배경)</button>
+            <button class="action-btn secondary" onclick="clearCanvas()">🗑️ 현재 지우기</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="canvas-container">
+        <div class="checkerboard-bg" id="checkerboardBg"></div> 
+        <canvas id="drawCanvas" width="600" height="600"></canvas>
+        <div class="canvas-info">
+          <span id="canvasSize">600 x 600</span>
+          <span id="mousePos">X: 0, Y: 0</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const CANVAS_WIDTH = 600;
+    const CANVAS_HEIGHT = 600;
+    const UNDO_HISTORY_SIZE = 20; 
+    // 손떨림 방지 계수 (0.0: 끔, 1.0: 마우스 위치 그대로. 0.3~0.7 사이가 효과적)
+    const SMOOTHING_FACTOR = 0.5; 
+
+    const canvas = document.getElementById('drawCanvas');
+    canvas.width = CANVAS_WIDTH;
+    canvas.height = CANVAS_HEIGHT;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    
+    let currentTool = 'pen';
+    let currentColor = '#000000';
+    let backgroundColor = '#ffffff'; // 배경색은 내부적으로 흰색으로 고정
+    let brushSize = 1;
+    let isDrawing = false;
+    let startX, startY;
+    let layers = [];
+    let currentLayerIndex = 0;
+    
+    // 임시 캔버스 (도형 미리보기용)
+    let tempCanvas = document.createElement('canvas');
+    tempCanvas.width = CANVAS_WIDTH;
+    tempCanvas.height = CANVAS_HEIGHT;
+    let tempCtx = tempCanvas.getContext('2d');
+    
+    // 손떨림 방지 좌표 저장 (실제 붓이 이동하는 좌표)
+    let lastPoint = null; 
+    
+    // ----------------------
+    // 1. 초기화 및 설정
+    // ----------------------
+
+    function init() {
+      // 배경색 UI는 숨겨도 내부적으로 흰색으로 설정
+      document.getElementById('checkerboardBg').style.backgroundColor = '#ffffff';
+
+      if (!loadFromUrl()) {
+        addLayer(true); 
+      }
+      setupEventListeners();
+      renderCanvas();
+    }
+
+    function handleChange() {
+      renderCanvas();
+      updateLayerList();
+      saveToUrl(); // 변경 시 URL 업데이트
+    }
+    
+    function getCanvasPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      
+      const x = (e.clientX - rect.left) * scaleX;
+      const y = (e.clientY - rect.top) * scaleY;
+      
+      return { x: Math.floor(x), y: Math.floor(y) };
+    }
+    
+    // ----------------------
+    // 2. 레이어 관리
+    // ----------------------
+
+    function addLayer(isInit = false) {
+      const layer = {
+        id: Date.now(),
+        name: `레이어 ${layers.length + 1}`,
+        canvas: document.createElement('canvas'),
+        visible: true,
+        opacity: 1,
+        history: [], 
+        historyIndex: -1
+      };
+      layer.canvas.width = CANVAS_WIDTH;
+      layer.canvas.height = CANVAS_HEIGHT;
+      layers.push(layer);
+      currentLayerIndex = layers.length - 1;
+      
+      if (!isInit) {
+          saveLayerState();
+      }
+      handleChange();
+    }
+    window.addLayer = addLayer; 
+
+    function deleteLayer() {
+      if (layers.length <= 1) {
+        alert('최소 1개의 레이어가 필요합니다!');
+        return;
+      }
+      layers.splice(currentLayerIndex, 1);
+      currentLayerIndex = Math.max(0, currentLayerIndex - 1);
+      handleChange();
+    }
+    window.deleteLayer = deleteLayer; 
+
+    function moveLayer(direction) {
+        const oldIndex = currentLayerIndex;
+        const newIndex = oldIndex + direction;
+        
+        if (newIndex >= 0 && newIndex < layers.length) {
+            const layer = layers[oldIndex];
+            layers.splice(oldIndex, 1); 
+            layers.splice(newIndex, 0, layer); 
+            currentLayerIndex = newIndex;
+            handleChange();
+        }
+    }
+    window.moveLayerUp = () => moveLayer(-1);
+    window.moveLayerDown = () => moveLayer(1);
+
+    function updateLayerList() {
+      const list = document.getElementById('layerList');
+      list.innerHTML = '';
+      layers.forEach((layer, idx) => {
+        const item = document.createElement('div');
+        item.className = 'layer-item' + (idx === currentLayerIndex ? ' active' : '');
+        item.onclick = () => {
+          currentLayerIndex = idx;
+          updateLayerList();
+        };
+        
+        const preview = document.createElement('canvas');
+        preview.className = 'layer-preview';
+        preview.width = 40;
+        preview.height = 40;
+        const pCtx = preview.getContext('2d');
+        pCtx.drawImage(layer.canvas, 0, 0, 40, 40);
+        
+        const info = document.createElement('div');
+        info.className = 'layer-info';
+        info.textContent = layer.name;
+        
+        const controls = document.createElement('div');
+        controls.className = 'layer-controls';
+
+        const orderControls = document.createElement('div');
+        orderControls.className = 'layer-order-controls';
+        const upBtn = document.createElement('button');
+        upBtn.className = 'layer-btn';
+        upBtn.textContent = '▲';
+        upBtn.onclick = (e) => { e.stopPropagation(); moveLayer(-1); };
+        upBtn.disabled = idx === 0;
+        const downBtn = document.createElement('button');
+        downBtn.className = 'layer-btn';
+        downBtn.textContent = '▼';
+        downBtn.onclick = (e) => { e.stopPropagation(); moveLayer(1); };
+        downBtn.disabled = idx === layers.length - 1;
+        orderControls.appendChild(upBtn);
+        orderControls.appendChild(downBtn);
+        
+        const visBtn = document.createElement('button');
+        visBtn.className = 'layer-btn';
+        visBtn.textContent = layer.visible ? '👁️' : '🚫';
+        visBtn.onclick = (e) => {
+          e.stopPropagation();
+          layer.visible = !layer.visible;
+          handleChange();
+        };
+        
+        controls.appendChild(orderControls);
+        controls.appendChild(visBtn);
+        
+        item.appendChild(preview);
+        item.appendChild(info);
+        item.appendChild(controls);
+        list.appendChild(item);
+      });
+    }
+
+    // ----------------------
+    // 3. 실행 취소 (Ctrl+Z)
+    // ----------------------
+
+    function saveLayerState() {
+        const layer = layers[currentLayerIndex];
+        const dataUrl = layer.canvas.toDataURL();
+        
+        if (layer.historyIndex < layer.history.length - 1) {
+            layer.history.splice(layer.historyIndex + 1);
+        }
+        
+        layer.history.push(dataUrl);
+        layer.historyIndex++;
+        
+        if (layer.history.length > UNDO_HISTORY_SIZE) {
+            layer.history.shift(); 
+            layer.historyIndex--;
+        }
+    }
+    
+    function undo() {
+        const layer = layers[currentLayerIndex];
+        
+        if (layer.historyIndex > 0) {
+            layer.historyIndex--;
+            const dataUrl = layer.history[layer.historyIndex];
+            loadLayerFromDataUrl(layer, dataUrl, false);
+            handleChange();
+        } else {
+            alert('더 이상 실행 취소할 내용이 없습니다.');
+        }
+    }
+    window.undo = undo;
+    
+    function loadLayerFromDataUrl(layer, dataUrl, saveToHistory = true) {
+        const img = new Image();
+        img.onload = () => {
+            const lCtx = layer.canvas.getContext('2d');
+            lCtx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+            lCtx.drawImage(img, 0, 0);
+            if (saveToHistory) {
+                saveLayerState(); 
+            }
+            handleChange();
+        };
+        img.src = dataUrl;
+    }
+
+    // ----------------------
+    // 4. 렌더링
+    // ----------------------
+
+    function renderCanvas() {
+      // 캔버스 배경을 흰색으로 고정 (저장시에도 흰색으로 통일)
+      ctx.fillStyle = '#ffffff'; 
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      
+      // 레이어 그리기
+      layers.forEach(layer => {
+        if (layer.visible) {
+          ctx.globalAlpha = layer.opacity;
+          ctx.drawImage(layer.canvas, 0, 0);
+          ctx.globalAlpha = 1;
+        }
+      });
+      // 임시 캔버스 내용을 최종 캔버스에 덧그리기 (그리는 중 미리보기)
+      ctx.drawImage(tempCanvas, 0, 0);
+    }
+
+    function getCurrentLayerCtx() {
+      const layerCtx = layers[currentLayerIndex].canvas.getContext('2d');
+      // 뾰족함 제거 및 둥근 모서리 설정
+      layerCtx.lineCap = 'round';
+      layerCtx.lineJoin = 'round';
+      return layerCtx;
+    }
+
+    // ----------------------
+    // 5. 그리기 (손떨림 방지 개선)
+    // ----------------------
+
+    function startDrawing(e) {
+      isDrawing = true;
+      const pos = getCanvasPos(e);
+      startX = pos.x;
+      startY = pos.y;
+      
+      const layerCtx = getCurrentLayerCtx();
+      
+      if (currentTool === 'pen') {
+        // 손떨림 방지 초기화 (실제 브러시의 초기 위치)
+        lastPoint = { x: startX, y: startY };
+        
+        layerCtx.beginPath();
+        layerCtx.moveTo(startX, startY);
+        layerCtx.strokeStyle = currentColor;
+        layerCtx.lineWidth = brushSize;
+        layerCtx.stroke();
+      } else if (currentTool === 'fill') {
+        floodFill(startX, startY, currentColor);
+        saveLayerState(); 
+        handleChange(); 
+      } else if (currentTool === 'eraser') {
+        layerCtx.globalCompositeOperation = 'destination-out';
+        layerCtx.beginPath();
+        layerCtx.arc(startX, startY, brushSize / 2, 0, 2 * Math.PI);
+        layerCtx.fillStyle = 'rgba(0,0,0,1)';
+        layerCtx.fill();
+        layerCtx.globalCompositeOperation = 'source-over';
+        renderCanvas();
+      }
+    }
+
+    function draw(e) {
+      if (!isDrawing) return;
+      
+      const pos = getCanvasPos(e);
+      let mouseX = pos.x;
+      let mouseY = pos.y;
+      
+      const layerCtx = getCurrentLayerCtx();
+      
+      if (currentTool === 'pen') {
+        const stabilizerEnabled = document.getElementById('stabilizerEnabled').checked;
+        
+        if (stabilizerEnabled && lastPoint) {
+            // 손떨림 방지 보간 계산 (L.E.R.P: Linear Interpolation)
+            // 브러시의 새 위치는 (마우스 위치)와 (이전 브러시 위치) 사이의 중간
+            let x = lastPoint.x + (mouseX - lastPoint.x) * SMOOTHING_FACTOR;
+            let y = lastPoint.y + (mouseY - lastPoint.y) * SMOOTHING_FACTOR;
+            
+            // 너무 느리게 따라오지 않도록 마지막 위치를 업데이트
+            lastPoint = { x: x, y: y };
+
+            layerCtx.lineTo(x, y);
+        } else {
+            // 보정 없음
+            layerCtx.lineTo(mouseX, mouseY);
+            lastPoint = { x: mouseX, y: mouseY };
+        }
+        
+        layerCtx.stroke();
+        renderCanvas();
+      } else if (currentTool === 'eraser') {
+        layerCtx.globalCompositeOperation = 'destination-out';
+        layerCtx.beginPath();
+        layerCtx.arc(mouseX, mouseY, brushSize / 2, 0, 2 * Math.PI);
+        layerCtx.fillStyle = 'rgba(0,0,0,1)';
+        layerCtx.fill();
+        layerCtx.globalCompositeOperation = 'source-over';
+        renderCanvas();
+      } else if (['line', 'rect', 'circle'].includes(currentTool)) {
+        tempCtx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+        tempCtx.strokeStyle = currentColor;
+        tempCtx.lineWidth = brushSize;
+        tempCtx.lineCap = 'round';
+        tempCtx.lineJoin = 'round';
+        
+        tempCtx.beginPath();
+        if (currentTool === 'line') {
+          tempCtx.moveTo(startX, startY);
+          tempCtx.lineTo(mouseX, mouseY);
+        } else if (currentTool === 'rect') {
+          tempCtx.rect(startX, startY, mouseX - startX, mouseY - startY);
+        } else if (currentTool === 'circle') {
+          const radius = Math.sqrt((mouseX - startX) ** 2 + (mouseY - startY) ** 2);
+          tempCtx.arc(startX, startY, radius, 0, 2 * Math.PI);
+        }
+        tempCtx.stroke();
+        renderCanvas();
+      }
+      
+      document.getElementById('mousePos').textContent = `X: ${mouseX}, Y: ${mouseY}`;
+    }
+
+    function stopDrawing(e) {
+      if (!isDrawing) return;
+      isDrawing = false;
+      
+      const pos = getCanvasPos(e);
+
+      const layerCtx = getCurrentLayerCtx();
+      
+      if (['line', 'rect', 'circle'].includes(currentTool)) {
+        layerCtx.drawImage(tempCanvas, 0, 0);
+        tempCtx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT); 
+      }
+      
+      saveLayerState(); 
+      handleChange(); 
+    }
+    
+    // Flood Fill 관련 함수는 변경 없이 유지
+    function floodFill(x, y, fillColor) {
+        const layerCtx = getCurrentLayerCtx();
+        const imageData = layerCtx.getImageData(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+        const pixels = imageData.data;
+        
+        x = Math.floor(x);
+        y = Math.floor(y);
+        
+        const W = CANVAS_WIDTH;
+        const H = CANVAS_HEIGHT;
+        
+        // 주의: 투명 배경 저장을 제거했기 때문에, flood fill은 캔버스에 이미 그려진 픽셀 색상만 참조
+        const targetColor = getPixelColor(pixels, x, y, W); 
+        const fillRgb = hexToRgb(fillColor);
+        
+        if (colorsMatch(targetColor, fillRgb)) return;
+        
+        const stack = [[x, y]];
+        
+        while (stack.length > 0) {
+          const [cx, cy] = stack.pop();
+          if (cx < 0 || cx >= W || cy < 0 || cy >= H) continue;
+          
+          const currentColor = getPixelColor(pixels, cx, cy, W);
+          if (!colorsMatch(currentColor, targetColor)) continue;
+          
+          setPixelColor(pixels, cx, cy, fillRgb, W);
+          
+          stack.push([cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]);
+        }
+        
+        layerCtx.putImageData(imageData, 0, 0);
+    }
+    
+    function getPixelColor(pixels, x, y, W) {
+      const idx = (y * W + x) * 4;
+      return [pixels[idx], pixels[idx + 1], pixels[idx + 2], pixels[idx + 3]];
+    }
+
+    function setPixelColor(pixels, x, y, color, W) {
+      const idx = (y * W + x) * 4;
+      pixels[idx] = color[0];
+      pixels[idx + 1] = color[1];
+      pixels[idx + 2] = color[2];
+      pixels[idx + 3] = color[3]; 
+    }
+
+    function colorsMatch(a, b) {
+      return a[0] === b[0] && a[1] === b[1] && a[2] === b[2] && a[3] === b[3];
+    }
+
+    function hexToRgb(hex) {
+      const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+      return result ? [
+        parseInt(result[1], 16),
+        parseInt(result[2], 16),
+        parseInt(result[3], 16),
+        255
+      ] : [0, 0, 0, 255];
+    }
+    // ----------------------
+    // 6. 저장/불러오기/기타
+    // ----------------------
+    
+    function saveToUrl() {
+      // 배경색은 항상 #ffffff로 저장
+      const data = {
+        bg: '#ffffff', 
+        layers: layers.map(l => ({
+          name: l.name,
+          visible: l.visible,
+          opacity: l.opacity,
+          data: l.canvas.toDataURL()
+        }))
+      };
+      const json = JSON.stringify(data);
+      const base64 = btoa(encodeURIComponent(json));
+      
+      const newUrl = new URL(window.location.href);
+      newUrl.searchParams.set('d', base64);
+      
+      window.history.pushState(data, '', newUrl.toString());
+    }
+
+    function copyUrl() {
+      saveToUrl(); 
+      const url = window.location.toString();
+      navigator.clipboard.writeText(url).then(() => {
+        alert('URL이 클립보드에 복사되었습니다!\n공유하려면 붙여넣기 하세요.');
+      }).catch(err => {
+        console.error('클립보드 복사 실패:', err);
+        alert('URL 복사에 실패했습니다. 콘솔을 확인해주세요.');
+      });
+    }
+    window.copyUrl = copyUrl;
+
+    function loadFromUrl() {
+      const params = new URLSearchParams(window.location.search);
+      const data = params.get('d');
+      if (!data) return false;
+      
+      try {
+        const json = decodeURIComponent(atob(data));
+        const parsed = JSON.parse(json);
+        
+        layers = []; 
+        
+        // 배경색을 로드하더라도 내부적으로 #ffffff로 고정
+        backgroundColor = '#ffffff'; 
+
+        let loadedCount = 0;
+        const totalLayers = parsed.layers.length;
+
+        parsed.layers.forEach(l => {
+          const layer = {
+            id: Date.now() + Math.random(),
+            name: l.name,
+            canvas: document.createElement('canvas'),
+            visible: l.visible,
+            opacity: l.opacity,
+            history: [],
+            historyIndex: -1
+          };
+          layer.canvas.width = CANVAS_WIDTH;
+          layer.canvas.height = CANVAS_HEIGHT;
+          
+          const img = new Image();
+          img.onload = () => {
+            layer.canvas.getContext('2d').drawImage(img, 0, 0);
+            
+            layer.history.push(layer.canvas.toDataURL());
+            layer.historyIndex = 0;
+            
+            loadedCount++;
+            if (loadedCount === totalLayers) {
+              currentLayerIndex = Math.max(0, layers.length - 1);
+              handleChange();
+            }
+          };
+          img.src = l.data;
+          layers.push(layer);
+        });
+        
+        return true;
+      } catch (e) {
+        console.error('Failed to load:', e);
+        return false;
+      }
+    }
+
+    function downloadImage() {
+      // 1. 임시 캔버스를 흰색 배경으로 초기화
+      tempCtx.fillStyle = '#ffffff'; // 무조건 흰색 배경
+      tempCtx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+      
+      // 2. 모든 레이어 그리기
+      layers.forEach(layer => {
+        if (layer.visible) {
+          tempCtx.globalAlpha = layer.opacity;
+          tempCtx.drawImage(layer.canvas, 0, 0);
+          tempCtx.globalAlpha = 1;
+        }
+      });
+      
+      // 3. PNG 저장
+      const link = document.createElement('a');
+      link.download = 'drawing_white_bg.png';
+      // toDataURL()은 배경색을 적용한 tempCtx의 내용을 그대로 인코딩합니다.
+      link.href = tempCanvas.toDataURL('image/png');
+      link.click();
+      
+      // 4. 임시 캔버스 초기화
+      tempCtx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+    }
+    window.downloadImage = downloadImage;
+
+    function clearCanvas() {
+      if (!confirm('현재 레이어를 지우시겠습니까?')) return;
+      const layerCtx = getCurrentLayerCtx();
+      layerCtx.clearRect(0, 0, canvas.width, canvas.height);
+      saveLayerState();
+      handleChange();
+    }
+    window.clearCanvas = clearCanvas;
+
+    // ----------------------
+    // 7. 이벤트 리스너
+    // ----------------------
+
+    function setupEventListeners() {
+      canvas.addEventListener('mousedown', startDrawing);
+      canvas.addEventListener('mousemove', draw);
+      canvas.addEventListener('mouseup', stopDrawing);
+      canvas.addEventListener('mouseleave', stopDrawing);
+      
+      canvas.addEventListener('mousemove', (e) => {
+        const pos = getCanvasPos(e);
+        document.getElementById('mousePos').textContent = `X: ${pos.x}, Y: ${pos.y}`;
+      });
+      
+      document.querySelectorAll('.tool-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          currentTool = btn.dataset.tool;
+        });
+      });
+      
+      document.getElementById('colorPicker').addEventListener('input', (e) => {
+        currentColor = e.target.value;
+        document.getElementById('colorHex').value = currentColor;
+      });
+      
+      document.getElementById('colorHex').addEventListener('input', (e) => {
+        if (/^#[0-9A-F]{6}$/i.test(e.target.value)) {
+          currentColor = e.target.value;
+          document.getElementById('colorPicker').value = currentColor;
+        }
+      });
+      
+      document.querySelectorAll('.color-preset').forEach(preset => {
+        preset.addEventListener('click', () => {
+          currentColor = preset.dataset.color;
+          document.getElementById('colorPicker').value = currentColor;
+          document.getElementById('colorHex').value = currentColor;
+        });
+      });
+      
+      // 배경색 관련 UI는 숨겨져 있으므로 이벤트 리스너 제거 또는 주석 처리
+      
+      document.getElementById('brushSize').addEventListener('input', (e) => {
+        brushSize = parseInt(e.target.value);
+        document.getElementById('brushSizeValue').textContent = brushSize;
+      });
+
+      // 키보드 이벤트 (Ctrl+Z)
+      document.addEventListener('keydown', (e) => {
+          if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
+              e.preventDefault(); 
+              undo();
+          }
+      });
+    }
+
+    init();
+  </script>
+</body>
+</html>
